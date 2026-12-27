@@ -7,7 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-[Unreleased]: https://github.com/StormByte-Suite/StormByte-Network/compare/4.0.0...HEAD
+[Unreleased]: https://github.com/StormByte-Suite/StormByte-Network/compare/4.0.1...HEAD
+
+## [4.0.1] - 2026-12-27
+
+### Changed
+
+- Removed C++26 module search in cmake
+
+[4.0.1]: https://github.com/StormByte-Suite/StormByte-Network/compare/4.0.0...4.0.1
 
 ## [4.0.0] - 2026-11-10
 
