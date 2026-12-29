@@ -646,6 +646,9 @@ Socket::OperationResult Socket::Client::Send(
 	ByteSize total{0};
 	if (m_status.load(Safe::MemoryOrder::Acquire) != Connection::Status::Connected || !HasHandle())
 		return {OperationState::Error};
+	// Winsock rejects one send larger than the free buffer (WSAENOBUFS) instead of
+	// writing what fits. Shrink that attempt; do not fail the caller's deadline.
+	ByteSize limit = m_effective_send_buf;
 	while (!data.empty()) {
 		const auto state = control.Check();
 		if (state != OperationState::Complete)
@@ -655,9 +658,10 @@ Socket::OperationResult Socket::Client::Send(
 #else
 		const int flags = 0;
 #endif
+		const ByteSize chunk = ClampChunk(limit, ByteSize{data.size()});
 		const int written = static_cast<int>(::send(m_handle,
 			reinterpret_cast<const char*>(data.data()),
-			static_cast<int>(ClampChunk(m_effective_send_buf, ByteSize{data.size()})), flags));
+			static_cast<int>(chunk), flags));
 		if (written > 0) {
 			total += ByteSize{written};
 			data = data.subspan(static_cast<std::size_t>(written));
@@ -669,7 +673,11 @@ Socket::OperationResult Socket::Client::Send(
 #ifdef WINDOWS
 		if (error == WSAEINTR)
 			continue;
-		const bool blocked = error == WSAEWOULDBLOCK;
+		if (error == WSAENOBUFS && chunk > ByteSize{1}) {
+			limit = chunk / 2;
+			continue;
+		}
+		const bool blocked = error == WSAEWOULDBLOCK || error == WSAENOBUFS;
 #else
 		if (error == EINTR)
 			continue;
