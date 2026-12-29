@@ -226,11 +226,22 @@ namespace StormByte::Network::Detail::RemoteFile {
 					return response;
 				}
 				std::scoped_lock lock(file->mutex);
-				backend.stream.clear();
-				backend.stream.seekp(static_cast<std::streamoff>(request.offset), std::ios::beg);
-				backend.stream.write(reinterpret_cast<const char*>(request.data.data()),
-					static_cast<std::streamsize>(request.data.size()));
-				if (!backend.stream) return response;
+				// MSVC fails one xsputn of a full protocol frame on an in/out
+				// stream. Pieces the size of the writes that already succeed.
+				const char* bytes = reinterpret_cast<const char*>(request.data.data());
+				std::uint64_t done = 0;
+				constexpr std::uint64_t piece = 64ull * 1024ull;
+				while (done < request.value) {
+					const std::uint64_t n = std::min(piece, request.value - done);
+					backend.stream.clear();
+					backend.stream.seekp(static_cast<std::streamoff>(request.offset + done), std::ios::beg);
+					if (!backend.stream)
+						return response;
+					backend.stream.write(bytes + static_cast<std::size_t>(done), static_cast<std::streamsize>(n));
+					if (!backend.stream)
+						return response;
+					done += n;
+				}
 				response.status = Status::Ok;
 				response.value = request.value;
 				return response;

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- On Windows, a remote-file write of a full protocol frame (just under 4 MiB) no longer fails inside one `fstream::write`. The server writes that frame in 64 KiB pieces, seeking before each piece, so a segmented direct write completes.
+
 [Unreleased]: https://github.com/StormByte-Suite/StormByte-Network/compare/4.0.1...HEAD
 
 ## [4.0.1] - 2026-12-27
